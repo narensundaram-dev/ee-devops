@@ -1,5 +1,5 @@
 import asyncio
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from enum import Enum, auto
@@ -93,7 +93,7 @@ class GitHubClient:
 @asynccontextmanager
 async def open_github_client(
     token: str, timeout: float, transport: httpx.AsyncBaseTransport | None
-) -> AsyncIterator[GitHubClient]:
+) -> AsyncGenerator[GitHubClient, None]:
     headers = {
         "Accept": "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",

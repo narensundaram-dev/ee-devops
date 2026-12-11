@@ -1,6 +1,7 @@
 import os
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+from functools import partial
 from pathlib import Path
 
 import httpx
@@ -21,25 +22,30 @@ def _github_token() -> str:
     return (token or "").strip()
 
 
+@asynccontextmanager
+async def _lifespan(
+    app: FastAPI, *, transport: httpx.AsyncBaseTransport | None, timeout: float
+) -> AsyncGenerator[None, None]:
+    async with open_github_client(_github_token(), timeout, transport) as github:
+        app.state.github = github
+        yield
+
+
 def create_app(
     transport: httpx.AsyncBaseTransport | None = None, timeout: float = 5.0
 ) -> FastAPI:
-    @asynccontextmanager
-    async def lifespan(application: FastAPI) -> AsyncIterator[None]:
-        async with open_github_client(_github_token(), timeout, transport) as github:
-            application.state.github = github
-            yield
-
     application = FastAPI(
         title="GitHub Gists API",
         version="1.0.0",
-        description="Lists public gists for a GitHub account. The service handles upstream pagination and authentication.",
+        description=(
+            "Lists public gists for a GitHub account, five per page by default."
+        ),
         servers=[
             {"url": "/", "description": "Current HTTPS origin (Swagger UI)"},
             {"url": "https://localhost:8080", "description": "Docker Compose"},
             {"url": "https://localhost:8081", "description": "Local development"},
         ],
-        lifespan=lifespan,
+        lifespan=partial(_lifespan, transport=transport, timeout=timeout),
         exception_handlers={StarletteHTTPException: route_error},
         openapi_url="/_service/openapi.json",
         docs_url="/_service/docs",

@@ -142,9 +142,18 @@ class GistsAPITest(unittest.IsolatedAsyncioTestCase):
             "X-Gist-Cache", gist_operations["get"]["responses"]["200"]["headers"]
         )
         self.assertIn(
+            "X-Gist-Total", gist_operations["get"]["responses"]["200"]["headers"]
+        )
+        self.assertIn(
             "Retry-After", gist_operations["get"]["responses"]["429"]["headers"]
         )
+        for operation in gist_operations.values():
+            params = {param["name"]: param["schema"] for param in operation["parameters"]}
+            self.assertEqual(params["page"]["default"], 1)
+            self.assertEqual(params["per_page"]["default"], 5)
+            self.assertIn("422", operation["responses"])
         self.assertNotIn("content", gist_operations["head"]["responses"]["200"])
+        self.assertNotIn("content", gist_operations["head"]["responses"]["422"])
 
     async def test_octocat_only_returns_public_gists_from_all_pages(self):
         first = {
@@ -189,6 +198,73 @@ class GistsAPITest(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("X-Gist-Result", response.headers)
         self.assertEqual(pages, ["1", "2"])
 
+    async def test_pagination_uses_cached_public_gists_across_upstream_pages(self):
+        upstream_pages = []
+
+        def upstream(request):
+            page = int(request.url.params["page"])
+            upstream_pages.append(page)
+            ids = range(1, 8) if page == 1 else range(8, 13)
+            gists = [
+                {"id": str(i), "html_url": f"https://gist.github.com/{i}", "public": True}
+                for i in ids
+            ]
+            if page == 1:
+                gists.insert(2, {"id": "private", "public": False})
+                return httpx.Response(
+                    200,
+                    json=gists,
+                    headers={
+                        "Link": '<https://api.github.com/users/octocat/gists?page=2>; rel="next"'
+                    },
+                )
+            return httpx.Response(200, json=gists)
+
+        async with api_client(upstream) as client:
+            for path, ids, cache in (
+                ("/octocat", range(1, 6), "MISS"),
+                ("/octocat?page=2", range(6, 11), "HIT"),
+                ("/octocat?page=3", range(11, 13), "HIT"),
+                ("/octocat?page=4", range(0), "HIT"),
+                ("/octocat?page=2&per_page=3", range(4, 7), "HIT"),
+            ):
+                with self.subTest(path=path):
+                    page = await client.get(path)
+                    self.assertEqual(page.status_code, 200)
+                    self.assertEqual(
+                        [gist["id"] for gist in page.json()], [str(i) for i in ids]
+                    )
+                    self.assertEqual(page.headers["X-Gist-Count"], str(len(ids)))
+                    self.assertEqual(page.headers["X-Gist-Total"], "12")
+                    self.assertEqual(page.headers["X-Gist-Cache"], cache)
+                    self.assertNotIn("X-Gist-Result", page.headers)
+
+            head = await client.head("/octocat?page=3")
+        self.assertEqual(head.status_code, 200)
+        self.assertEqual(head.content, b"")
+        self.assertEqual(head.headers["X-Gist-Count"], "2")
+        self.assertEqual(head.headers["X-Gist-Total"], "12")
+        self.assertEqual(head.headers["X-Gist-Cache"], "HIT")
+        self.assertEqual(upstream_pages, [1, 2])
+
+    async def test_invalid_page_parameters_do_not_call_github(self):
+        def upstream(_):
+            self.fail("GitHub should not be called for invalid pagination")
+
+        async with api_client(upstream) as client:
+            for query in ("page=0", "page=abc", "per_page=0", "per_page=101"):
+                with self.subTest(query=query):
+                    path = f"/octocat?{query}"
+                    response = await client.get(path)
+                    self.assertEqual(response.status_code, 422)
+                    self.assertEqual(
+                        response.json()["detail"][0]["loc"],
+                        ["query", query.split("=")[0]],
+                    )
+                    head = await client.head(path)
+                    self.assertEqual(head.status_code, 422)
+                    self.assertEqual(head.content, b"")
+
     async def test_no_public_gists_is_a_successful_empty_array(self):
         def upstream(request):
             self.assertEqual(request.url.path, "/users/narensundaram-dev/gists")
@@ -200,6 +276,7 @@ class GistsAPITest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), [])
         self.assertEqual(response.headers["X-Gist-Count"], "0")
+        self.assertEqual(response.headers["X-Gist-Total"], "0")
         self.assertEqual(response.headers["X-Gist-Result"], "no-public-gists")
         self.assertIn(
             "No public gists for narensundaram-dev (cache MISS)", logs.output[0]

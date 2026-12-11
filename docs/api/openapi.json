@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "GitHub Gists API",
-    "description": "Lists public gists for a GitHub account. The service handles upstream pagination and authentication.",
+    "description": "Lists public gists for a GitHub account, five per page by default.",
     "version": "1.0.0"
   },
   "servers": [
@@ -47,7 +47,7 @@
         "tags": [
           "Gists"
         ],
-        "summary": "List a user's public gists",
+        "summary": "List a page of a user's public gists",
         "operationId": "listPublicGists",
         "parameters": [
           {
@@ -63,11 +63,38 @@
               "title": "User"
             },
             "description": "GitHub account login."
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Page number, starting at 1.",
+              "default": 1,
+              "title": "Page"
+            },
+            "description": "Page number, starting at 1."
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "Maximum number of public gists per page.",
+              "default": 5,
+              "title": "Per Page"
+            },
+            "description": "Maximum number of public gists per page."
           }
         ],
         "responses": {
           "200": {
-            "description": "Public gists from all GitHub pages, or an empty array.",
+            "description": "The requested page of public gists, or an empty array.",
             "content": {
               "application/json": {
                 "schema": {
@@ -81,7 +108,14 @@
             },
             "headers": {
               "X-Gist-Count": {
-                "description": "Number of public gists returned.",
+                "description": "Number of public gists on this page.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "X-Gist-Total": {
+                "description": "Number of public gists across all pages.",
                 "schema": {
                   "type": "integer",
                   "minimum": 0
@@ -166,12 +200,12 @@
               }
             }
           },
-          "4XX": {
-            "description": "Another invalid request.",
+          "422": {
+            "description": "Validation Error",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -198,6 +232,33 @@
               "title": "User"
             },
             "description": "GitHub account login."
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Page number, starting at 1.",
+              "default": 1,
+              "title": "Page"
+            },
+            "description": "Page number, starting at 1."
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "Maximum number of public gists per page.",
+              "default": 5,
+              "title": "Per Page"
+            },
+            "description": "Maximum number of public gists per page."
           }
         ],
         "responses": {
@@ -205,7 +266,14 @@
             "description": "The same headers as GET, without a body.",
             "headers": {
               "X-Gist-Count": {
-                "description": "Number of public gists returned.",
+                "description": "Number of public gists on this page.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "X-Gist-Total": {
+                "description": "Number of public gists across all pages.",
                 "schema": {
                   "type": "integer",
                   "minimum": 0
@@ -255,8 +323,8 @@
           "504": {
             "description": "The GitHub lookup exceeded the service timeout."
           },
-          "4XX": {
-            "description": "Another invalid request."
+          "422": {
+            "description": "Invalid pagination parameters."
           }
         }
       }
@@ -311,6 +379,19 @@
         ],
         "title": "Gist"
       },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
       "HealthStatus": {
         "properties": {
           "status": {
@@ -324,6 +405,46 @@
           "status"
         ],
         "title": "HealthStatus"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
       }
     }
   }

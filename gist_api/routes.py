@@ -3,7 +3,7 @@ import re
 from collections.abc import Mapping
 from typing import Annotated
 
-from fastapi import APIRouter, Path, Request, Response
+from fastapi import APIRouter, Path, Query, Request, Response
 from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -14,6 +14,7 @@ from .github_client import Failure, Gist, GitHubClient, GitHubError
 router = APIRouter()
 logger = logging.getLogger("uvicorn.error")
 LOGIN = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,99}(?:\[bot\])?")
+_DEFAULT_PAGE_SIZE = 5
 
 _RATE_LIMIT_DETAILS = {
     Failure.ANONYMOUS_QUOTA: (
@@ -29,6 +30,10 @@ _RATE_LIMIT_DETAILS = {
 
 GitHubLogin = Annotated[
     str, Path(description="GitHub account login.", examples=["octocat"])
+]
+GistPage = Annotated[int, Query(ge=1, description="Page number, starting at 1.")]
+GistsPerPage = Annotated[
+    int, Query(ge=1, le=100, description="Maximum number of public gists per page.")
 ]
 
 
@@ -49,10 +54,15 @@ async def health() -> HealthStatus:
     responses=GIST_GET_RESPONSES,
     tags=["Gists"],
     operation_id="listPublicGists",
-    summary="List a user's public gists",
+    summary="List a page of a user's public gists",
 )
 async def public_gists(
-    user: GitHubLogin, request: Request, response: Response
+    user: GitHubLogin,
+    request: Request,
+    response: Response,
+    *,
+    page: GistPage = 1,
+    per_page: GistsPerPage = _DEFAULT_PAGE_SIZE,
 ) -> list[Gist] | JSONResponse:
     if not LOGIN.fullmatch(user):
         return _error_response(
@@ -65,19 +75,24 @@ async def public_gists(
     except GitHubError as error:
         return _github_error_response(error, user, github.timeout)
 
-    gists = lookup.gists
+    total = len(lookup.gists)
+    start = (page - 1) * per_page
+    gists = lookup.gists[start : start + per_page]
     response.headers["X-Gist-Cache"] = "HIT" if lookup.cached else "MISS"
     response.headers["X-Gist-Count"] = str(len(gists))
-    if not gists:
+    response.headers["X-Gist-Total"] = str(total)
+    if total == 0:
         response.headers["X-Gist-Result"] = "no-public-gists"
         logger.info(
             "No public gists for %s (cache %s)", user, response.headers["X-Gist-Cache"]
         )
     else:
         logger.info(
-            "Found %d public gists for %s (cache %s)",
+            "Returning %d of %d public gists for %s on page %d (cache %s)",
             len(gists),
+            total,
             user,
+            page,
             response.headers["X-Gist-Cache"],
         )
     return gists
@@ -92,9 +107,14 @@ async def public_gists(
     summary="Get public gist response headers",
 )
 async def public_gist_headers(
-    user: GitHubLogin, request: Request, response: Response
+    user: GitHubLogin,
+    request: Request,
+    response: Response,
+    *,
+    page: GistPage = 1,
+    per_page: GistsPerPage = _DEFAULT_PAGE_SIZE,
 ) -> Response:
-    result = await public_gists(user, request, response)
+    result = await public_gists(user, request, response, page=page, per_page=per_page)
     if isinstance(result, JSONResponse):
         return Response(status_code=result.status_code, headers=result.headers)
     head = Response(headers={**response.headers, "Content-Type": "application/json"})

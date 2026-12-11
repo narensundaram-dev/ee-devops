@@ -1,6 +1,6 @@
 # GitHub Gists API (FastAPI)
 
-`GET /<user>` returns the user's public GitHub gists as a JSON array, following all pages. Each gist has `id`, `description` (which can be `null`), and `html_url`.
+`GET /<user>` returns the first five public GitHub gists as a JSON array by default. Each gist has `id`, `description` (which can be `null`), and `html_url`.
 
 ## Architecture
 
@@ -58,6 +58,7 @@ Both launch targets generate development certificates and listen only on loopbac
 
   ```sh
   curl -fsS --cacert .tls/ca.crt https://localhost:8080/octocat
+  curl -fsS --cacert .tls/ca.crt 'https://localhost:8080/octocat?page=2'
   curl -fsS --cacert .tls/ca.crt https://localhost:8081/_service/health
   ```
 
@@ -68,8 +69,8 @@ The [OpenAPI spec](docs/api/openapi.json) is also served at `/_service/openapi.j
 
 ## API behavior
 
-- Pagination: the service follows GitHub's pages and returns one array. Clients don't need page parameters.
+- Pagination: `page` starts at 1. `per_page` defaults to 5 and accepts values from 1 to 100. For example, `/octocat?page=2&per_page=5` returns gists 6–10 if available. A page beyond the end returns `[]`.
 - Caching: successful lookups, including empty results, are cached per process for 60 seconds (up to 256 users). `X-Gist-Cache` reports `HIT` or `MISS`. Errors aren't cached.
 - Health: `GET /_service/health` returns `200 {"status":"ok"}` without calling GitHub.
-- Results include `X-Gist-Count`; an empty list adds `X-Gist-Result: no-public-gists`. `HEAD /<user>` returns the same headers without a body.
-- Errors include `error` and `detail`; on `429`, honor `Retry-After` when present. See Swagger or the OpenAPI spec for the full response contract.
+- `X-Gist-Count` is the number of gists on the requested page. `X-Gist-Total` is the number of public gists across all pages. An account with no public gists adds `X-Gist-Result: no-public-gists`. `HEAD /<user>` accepts the same page parameters and returns the same headers without a body.
+- Invalid page parameters return `422` with validation details. Other errors include `error` and `detail`; on `429`, honor `Retry-After` when present. See Swagger or the OpenAPI spec for the full response contract.

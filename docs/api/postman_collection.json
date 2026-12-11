@@ -6,28 +6,32 @@
   },
   "variable": [
     { "key": "baseUrl", "value": "https://localhost:8080" },
-    { "key": "githubUser", "value": "octocat" }
+    { "key": "githubUser", "value": "octocat" },
+    { "key": "page", "value": "1" },
+    { "key": "perPage", "value": "5" }
   ],
   "item": [
     {
-      "name": "List public gists",
+      "name": "List a page of public gists",
       "request": {
         "method": "GET",
-        "url": "{{baseUrl}}/{{githubUser}}",
-        "description": "Returns a JSON array from all upstream pages. Send twice within a minute to see X-Gist-Cache: HIT."
+        "url": "{{baseUrl}}/{{githubUser}}?page={{page}}&per_page={{perPage}}",
+        "description": "Returns one page as a JSON array. Change the page variable to navigate. Send twice within a minute to see X-Gist-Cache: HIT."
       },
       "event": [{ "listen": "test", "script": { "exec": [
-        "pm.test('Returns all public gists as an array', () => {",
+        "pm.test('Returns a page of public gists as an array', () => {",
         "  pm.response.to.have.status(200);",
         "  const gists = pm.response.json();",
         "  pm.expect(gists).to.be.an('array');",
+        "  pm.expect(gists.length).to.be.at.most(Number(pm.variables.get('perPage')));",
         "  pm.expect(pm.response.headers.get('X-Gist-Count')).to.eql(String(gists.length));",
+        "  pm.expect(Number(pm.response.headers.get('X-Gist-Total'))).to.be.at.least(gists.length);",
         "});"
       ] } }]
     },
     {
       "name": "Get gist count and cache headers",
-      "request": { "method": "HEAD", "url": "{{baseUrl}}/{{githubUser}}" },
+      "request": { "method": "HEAD", "url": "{{baseUrl}}/{{githubUser}}?page={{page}}&per_page={{perPage}}" },
       "event": [{ "listen": "test", "script": { "exec": [
         "pm.test('HEAD returns cached headers without a body', () => {",
         "  pm.response.to.have.status(200);",

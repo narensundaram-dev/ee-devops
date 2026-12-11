@@ -14,7 +14,11 @@ class HealthStatus(BaseModel):
 
 _GIST_HEADERS = {
     "X-Gist-Count": {
-        "description": "Number of public gists returned.",
+        "description": "Number of public gists on this page.",
+        "schema": {"type": "integer", "minimum": 0},
+    },
+    "X-Gist-Total": {
+        "description": "Number of public gists across all pages.",
         "schema": {"type": "integer", "minimum": 0},
     },
     "X-Gist-Result": {
@@ -44,14 +48,13 @@ _RETRY_AFTER = {
 
 GIST_GET_RESPONSES = {
     200: {
-        "description": "Public gists from all GitHub pages, or an empty array.",
+        "description": "The requested page of public gists, or an empty array.",
         "headers": _GIST_HEADERS,
     },
     **{
         status: {"description": description, "model": ErrorResponse}
         for status, description in _ERROR_DESCRIPTIONS.items()
     },
-    "4XX": {"description": "Another invalid request.", "model": ErrorResponse},
 }
 GIST_GET_RESPONSES[429]["headers"] = _RETRY_AFTER
 
@@ -64,6 +67,6 @@ GIST_HEAD_RESPONSES = {
         status: {"description": description}
         for status, description in _ERROR_DESCRIPTIONS.items()
     },
-    "4XX": {"description": "Another invalid request."},
+    422: {"description": "Invalid pagination parameters."},
 }
 GIST_HEAD_RESPONSES[429]["headers"] = _RETRY_AFTER
