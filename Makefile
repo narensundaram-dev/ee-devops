@@ -15,7 +15,7 @@ run: certs
 	$(COMPOSE) up --build --force-recreate --wait
 
 run-local: certs .venv/.requirements-installed
-	$(VENV_PYTHON) -m uvicorn app:app --host 127.0.0.1 --port "$(LOCAL_PORT)" \
+	$(VENV_PYTHON) -m uvicorn gist_api.main:app --host 127.0.0.1 --port "$(LOCAL_PORT)" \
 		--ssl-certfile .tls/localhost.crt --ssl-keyfile .tls/localhost.key \
 		--timeout-graceful-shutdown 6
 

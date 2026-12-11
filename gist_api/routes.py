@@ -8,8 +8,8 @@ from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from api_contract import GIST_GET_RESPONSES, GIST_HEAD_RESPONSES, HealthStatus
-from github_client import Failure, Gist, GitHubClient, GitHubError
+from .api_contract import GIST_GET_RESPONSES, GIST_HEAD_RESPONSES, HealthStatus
+from .github_client import Failure, Gist, GitHubClient, GitHubError
 
 router = APIRouter()
 logger = logging.getLogger("uvicorn.error")

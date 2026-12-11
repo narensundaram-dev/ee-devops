@@ -8,10 +8,10 @@ from dotenv import dotenv_values
 from fastapi import FastAPI
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from github_client import open_github_client
-from routes import route_error, router
+from .github_client import open_github_client
+from .routes import route_error, router
 
-ENV_FILE = Path(__file__).with_name(".env")
+ENV_FILE = Path(__file__).resolve().parents[1] / ".env"
 
 
 def _github_token() -> str:

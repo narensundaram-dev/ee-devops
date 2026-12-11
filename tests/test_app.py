@@ -9,12 +9,14 @@ from unittest.mock import patch
 
 import httpx
 
-from app import create_app
+from gist_api import github_client, main
+
+OPENAPI_FILE = Path(__file__).resolve().parents[1] / "docs" / "api" / "openapi.json"
 
 
 @asynccontextmanager
 async def api_client(upstream, *, token="", timeout=1.0):
-    app = create_app(transport=httpx.MockTransport(upstream), timeout=timeout)
+    app = main.create_app(transport=httpx.MockTransport(upstream), timeout=timeout)
     with patch.dict(os.environ):
         if token is None:
             os.environ.pop("GITHUB_TOKEN", None)
@@ -60,8 +62,8 @@ class GistsAPITest(unittest.IsolatedAsyncioTestCase):
             return httpx.Response(200, json=[])
 
         with (
-            patch("github_client.monotonic", clock),
-            patch("github_client._CACHE_MAX_USERS", 2),
+            patch.object(github_client, "monotonic", clock),
+            patch.object(github_client, "_CACHE_MAX_USERS", 2),
         ):
             async with api_client(upstream) as client:
                 await client.get("/first")
@@ -133,9 +135,7 @@ class GistsAPITest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(old_path.json(), [])
         self.assertEqual(openapi.status_code, 200)
         spec = openapi.json()
-        self.assertEqual(
-            spec, json.loads(Path(__file__).with_name("openapi.json").read_text())
-        )
+        self.assertEqual(spec, json.loads(OPENAPI_FILE.read_text(encoding="utf-8")))
         gist_operations = spec["paths"]["/{user}"]
         self.assertEqual(set(gist_operations), {"get", "head"})
         self.assertIn(
@@ -214,7 +214,10 @@ class GistsAPITest(unittest.IsolatedAsyncioTestCase):
                 ("env-token", "Bearer env-token"),
                 ("", None),
             ):
-                with self.subTest(token=token), patch("app.ENV_FILE", env_file):
+                with (
+                    self.subTest(token=token),
+                    patch.object(main, "ENV_FILE", env_file),
+                ):
 
                     def upstream(request, *, expected=expected):
                         self.assertEqual(request.headers.get("Authorization"), expected)

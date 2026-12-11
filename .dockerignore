@@ -1,5 +1,10 @@
 .env
 .env.*
+.git/
+.ruff_cache/
 .venv/
 .tls/
-__pycache__/
+**/__pycache__/
+docs/
+tests/
+tls/
