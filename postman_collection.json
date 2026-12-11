@@ -1,0 +1,57 @@
+{
+  "info": {
+    "name": "GitHub Gists API",
+    "description": "Trust .tls/ca.crt in Postman's CA certificates settings and leave SSL verification on. The default HTTPS URL is Docker; use https://localhost:8081 for local Uvicorn. The service reads its GitHub token from .env; no Postman credentials are needed.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "https://localhost:8080" },
+    { "key": "githubUser", "value": "octocat" }
+  ],
+  "item": [
+    {
+      "name": "List public gists",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/{{githubUser}}",
+        "description": "Returns a JSON array from all upstream pages. Send twice within a minute to see X-Gist-Cache: HIT."
+      },
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('Returns all public gists as an array', () => {",
+        "  pm.response.to.have.status(200);",
+        "  const gists = pm.response.json();",
+        "  pm.expect(gists).to.be.an('array');",
+        "  pm.expect(pm.response.headers.get('X-Gist-Count')).to.eql(String(gists.length));",
+        "});"
+      ] } }]
+    },
+    {
+      "name": "Get gist count and cache headers",
+      "request": { "method": "HEAD", "url": "{{baseUrl}}/{{githubUser}}" },
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('HEAD returns cached headers without a body', () => {",
+        "  pm.response.to.have.status(200);",
+        "  pm.expect(pm.response.headers.get('X-Gist-Cache')).to.eql('HIT');",
+        "  pm.expect(pm.response.text()).to.eql('');",
+        "});"
+      ] } }]
+    },
+    {
+      "name": "Reject a login containing dots",
+      "request": { "method": "GET", "url": "{{baseUrl}}/octocat.example" },
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('Dotted login returns 400', () => pm.response.to.have.status(400));"
+      ] } }]
+    },
+    {
+      "name": "Check service health",
+      "request": { "method": "GET", "url": "{{baseUrl}}/_service/health" },
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('Health response is ok', () => {",
+        "  pm.response.to.have.status(200);",
+        "  pm.expect(pm.response.json()).to.eql({ status: 'ok' });",
+        "});"
+      ] } }]
+    }
+  ]
+}

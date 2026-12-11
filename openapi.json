@@ -1,0 +1,330 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "GitHub Gists API",
+    "description": "Lists public gists for a GitHub account. The service handles upstream pagination and authentication.",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "/",
+      "description": "Current HTTPS origin (Swagger UI)"
+    },
+    {
+      "url": "https://localhost:8080",
+      "description": "Docker Compose"
+    },
+    {
+      "url": "https://localhost:8081",
+      "description": "Local development"
+    }
+  ],
+  "paths": {
+    "/_service/health": {
+      "get": {
+        "tags": [
+          "Operations"
+        ],
+        "summary": "Check service liveness",
+        "description": "Confirms the API process is responding without contacting GitHub.",
+        "operationId": "checkHealth",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthStatus"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/{user}": {
+      "get": {
+        "tags": [
+          "Gists"
+        ],
+        "summary": "List a user's public gists",
+        "operationId": "listPublicGists",
+        "parameters": [
+          {
+            "name": "user",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "GitHub account login.",
+              "examples": [
+                "octocat"
+              ],
+              "title": "User"
+            },
+            "description": "GitHub account login."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Public gists from all GitHub pages, or an empty array.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Gist"
+                  },
+                  "title": "Response Listpublicgists"
+                }
+              }
+            },
+            "headers": {
+              "X-Gist-Count": {
+                "description": "Number of public gists returned.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "X-Gist-Result": {
+                "description": "Present only when the user has no public gists.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-public-gists"
+                  ]
+                }
+              },
+              "X-Gist-Cache": {
+                "description": "Whether this lookup was served from the in-process cache.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "HIT",
+                    "MISS"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The path segment is not a valid GitHub login.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "GitHub could not find the account.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "GitHub throttled the lookup or the request quota was exhausted.",
+            "headers": {
+              "Retry-After": {
+                "description": "When to retry, if provided by GitHub.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "GitHub was unreachable or returned an unexpected response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "The GitHub lookup exceeded the service timeout.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Another invalid request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "head": {
+        "tags": [
+          "Gists"
+        ],
+        "summary": "Get public gist response headers",
+        "operationId": "getPublicGistHeaders",
+        "parameters": [
+          {
+            "name": "user",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "GitHub account login.",
+              "examples": [
+                "octocat"
+              ],
+              "title": "User"
+            },
+            "description": "GitHub account login."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The same headers as GET, without a body.",
+            "headers": {
+              "X-Gist-Count": {
+                "description": "Number of public gists returned.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "X-Gist-Result": {
+                "description": "Present only when the user has no public gists.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-public-gists"
+                  ]
+                }
+              },
+              "X-Gist-Cache": {
+                "description": "Whether this lookup was served from the in-process cache.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "HIT",
+                    "MISS"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The path segment is not a valid GitHub login."
+          },
+          "404": {
+            "description": "GitHub could not find the account."
+          },
+          "429": {
+            "description": "GitHub throttled the lookup or the request quota was exhausted.",
+            "headers": {
+              "Retry-After": {
+                "description": "When to retry, if provided by GitHub.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "GitHub was unreachable or returned an unexpected response."
+          },
+          "504": {
+            "description": "The GitHub lookup exceeded the service timeout."
+          },
+          "4XX": {
+            "description": "Another invalid request."
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ErrorResponse": {
+        "properties": {
+          "error": {
+            "type": "string",
+            "title": "Error"
+          },
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "error",
+          "detail"
+        ],
+        "title": "ErrorResponse"
+      },
+      "Gist": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "html_url": {
+            "type": "string",
+            "title": "Html Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "html_url"
+        ],
+        "title": "Gist"
+      },
+      "HealthStatus": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "ok",
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "HealthStatus"
+      }
+    }
+  }
+}

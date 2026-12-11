@@ -1,0 +1,6 @@
+cachetools==8.0.5
+fastapi==0.167.0
+httpx==0.29.0
+pydantic==2.14.4
+python-dotenv==1.2.4
+uvicorn==0.56.0
